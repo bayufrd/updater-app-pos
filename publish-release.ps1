@@ -61,35 +61,45 @@ if ($zipItem.Length -lt 1024) {
     throw "File zip terlalu kecil / korup ($($zipItem.Length) bytes): $ZipPath"
 }
 
-# Validasi versi KASIR.dll di dalam .zip agar sinkron dengan tag release
-if (-not $SkipVersionCheck.IsPresent) {
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $tempDll = [System.IO.Path]::GetTempFileName()
-    try {
-        $zip = [System.IO.Compression.ZipFile]::OpenRead($zipItem.FullName)
+# Validasi isi .zip: larang file konfigurasi/cache/db/log/logo outlet & cek versi KASIR.dll
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$forbiddenPattern = '(?i)(^|/)KASIR\.dll\.config$|(^|/)DT-Cache(/|$)|(^|/)Logs(/|$)|(^|/)Logger(/|$)|\.(db|db-shm|db-wal|log)$|(^|/)icon/(outletlogo|logoOutlet)'
+$zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zipItem.FullName)
+try {
+    $forbiddenEntries = @($zipCheck.Entries | Where-Object { $_.FullName -match $forbiddenPattern } | Select-Object -First 10 -ExpandProperty FullName)
+    if ($forbiddenEntries.Count -gt 0) {
+        throw "Ditemukan file/folder yang dilarang di dalam $($zipItem.Name): $($forbiddenEntries -join ', '). Hapus KASIR.dll.config, DT-Cache, database, log, dan icon/outletlogo* atau icon/logoOutlet* terlebih dahulu."
+    }
+
+    if (-not $SkipVersionCheck.IsPresent) {
+        $tempDll = [System.IO.Path]::GetTempFileName()
         try {
-            $dllEntry = $zip.Entries | Where-Object { $_.FullName -ieq "KASIR.dll" } | Select-Object -First 1
+            $dllEntry = $zipCheck.Entries | Where-Object { $_.FullName -ieq "KASIR.dll" } | Select-Object -First 1
             if ($null -eq $dllEntry) {
                 throw "KASIR.dll tidak ditemukan di dalam $($zipItem.Name). Gunakan -SkipVersionCheck jika memang disengaja."
             }
             $stream = $dllEntry.Open()
             $fs = [System.IO.File]::Create($tempDll)
             try { $stream.CopyTo($fs) } finally { $fs.Dispose(); $stream.Dispose() }
+            $dllFileVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($tempDll).FileVersion
+            if ($dllFileVersion -ne $cleanVersion) {
+                throw "Versi KASIR.dll di dalam $($zipItem.Name) adalah '$dllFileVersion', tidak cocok dengan target release '$cleanVersion'. Perbarui <Version>/<AssemblyVersion>/<FileVersion> di KASIR.csproj lalu build ulang (atau gunakan -SkipVersionCheck untuk arsip lama)."
+            }
         } finally {
-            $zip.Dispose()
+            if (Test-Path $tempDll) { Remove-Item $tempDll -Force -ErrorAction SilentlyContinue }
         }
-        $dllFileVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($tempDll).FileVersion
-        if ($dllFileVersion -ne $cleanVersion) {
-            throw "Versi KASIR.dll di dalam $($zipItem.Name) adalah '$dllFileVersion', tidak cocok dengan target release '$cleanVersion'. Perbarui <Version>/<AssemblyVersion>/<FileVersion> di KASIR.csproj lalu build ulang (atau gunakan -SkipVersionCheck untuk arsip lama)."
-        }
-    } finally {
-        if (Test-Path $tempDll) { Remove-Item $tempDll -Force -ErrorAction SilentlyContinue }
     }
+} finally {
+    $zipCheck.Dispose()
 }
 
 # Cek apakah tag/release sudah ada
+$prevErrPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 & $gh release view $tag --repo $Repo *> $null
-if ($LASTEXITCODE -eq 0) {
+$releaseExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevErrPref
+if ($releaseExists) {
     throw "Release $tag sudah ada di $Repo. Gunakan nomor versi baru atau hapus release lama terlebih dahulu."
 }
 

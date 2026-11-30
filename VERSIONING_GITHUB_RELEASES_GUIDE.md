@@ -248,7 +248,12 @@ Bagian ini adalah instruksi standar bagi **AI Agent** setiap kali user menaruh f
 1. **Build (jika diminta) & Validasi Paket `.zip`**
    - **Jika agent melakukan build/compile dari `dastrevas-gaspoll-pos-app-desktop`:** wajib perbarui `<Version>`, `<AssemblyVersion>`, dan `<FileVersion>` di `KASIR.csproj` ke `<next_version>` (atau pass `-p:Version=<next_version> -p:AssemblyVersion=<next_version> -p:FileVersion=<next_version>` saat `dotnet publish`) sebelum mengemas `.zip`.
    - Lokasi default paket: `C:\Users\bayuf\Desktop\updater-app-pos\update.zip` (atau file `.zip` terbaru selain `Dastrevas.zip` jika user menaruh nama lain di folder `updater-app-pos`).
-   - Pastikan isi `.zip` valid (berisi `KASIR.dll` / `KASIR.exe`), **versi `KASIR.dll` di dalam `.zip` sudah sesuai `<next_version>`**, dan **tidak mengandung** `KASIR.dll.config` agar setting outlet tidak tertimpa.
+   - Pastikan isi `.zip` valid (berisi `KASIR.dll` / `KASIR.exe`), **versi `KASIR.dll` di dalam `.zip` sudah sesuai `<next_version>`**, dan **WAJIB mengecualikan** file/folder berikut agar konfigurasi, cache, logo outlet, maupun data lokal outlet tidak tertimpa saat update:
+     - `KASIR.dll.config`
+     - Folder `DT-Cache/`
+     - File database lokal (`*.db`, `*.db-shm`, `*.db-wal`)
+     - File & folder log (`*.log`, `Logs/`, `Logger/`)
+     - File logo outlet di folder `icon/` dalam format apa pun (`icon/outletlogo*`, `icon/logoOutlet*`, atau folder `icon/` jika berisi aset logo khusus outlet)
 
 2. **Tentukan Nomor Versi Berikutnya (Counting Otomatis)**
    - Ambil tag release terbaru dari GitHub:
