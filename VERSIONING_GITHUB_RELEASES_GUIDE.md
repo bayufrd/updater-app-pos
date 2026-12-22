@@ -109,6 +109,10 @@ Di repo `updater-app-pos` sudah tersedia script [publish-release.ps1](file:///C:
 > [!TIP]
 > - Untuk menandai versi lama yang **berisiko bentrok skema SQLite** (seperti `< 1.3.0.0`), gunakan `"rollback_allowed": false` di metadata. Di UI Desktop, versi tersebut **tetap bisa di-rollback**, tetapi akan tampil dengan **label merah `Not Supported`**.
 > - Jika ingin menyembunyikan suatu versi sepenuhnya dari daftar update/rollback (misalnya ditemukan bug fatal), edit release tersebut di GitHub menjadi **Pre-release** atau **Draft**, lalu refresh cache di `gaspol-api`.
+> - **Lokasi Binary & Retry Rule (macOS / Non-Interactive Shell)**:
+>   - `gh` CLI berada di `/usr/local/bin/gh` (atau `/opt/homebrew/bin/gh` pada Apple Silicon) — jangan hanya mengandalkan `which gh` tanpa mengecek path tersebut.
+>   - `dotnet` SDK berada di `/usr/local/share/dotnet/dotnet` (tambahkan `PATH="/usr/local/bin:/usr/local/share/dotnet:$PATH"` bila menjalankan dari shell non-interaktif).
+>   - **Aturan Retry Aman 10x**: jika `gh release create`, `gh release upload`, `git push`, atau `curl -X POST https://api.gaspollmanagementcenter.com/app-releases/refresh` gagal karena timeout / koneksi bermasalah (`connection refused`, `i/o timeout`, `network is unreachable`), ulangi maksimal **10 kali** dengan jeda 1–2 detik; cek apakah release sudah terbuat (`gh release view <tag>`) dan gunakan `gh release upload ... --clobber` agar idempoten dan tidak membuat release duplikat.
 
 ---
 
